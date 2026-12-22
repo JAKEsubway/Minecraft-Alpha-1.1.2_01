@@ -45,7 +45,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
             } catch (Exception ignored) {}
         }
 
-        Auth.init(this);
         root = new FrameLayout(this);
         SurfaceView sv = new SurfaceView(this);
         sv.getHolder().addCallback(this);
@@ -57,18 +56,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         mcshim.Hooks.setFrameListener(new mcshim.Hooks.FrameListener() {
             int lastKind = -1;
             String lastClose = "";
-            boolean mpBlocked;
             public void onFrame() {
-                // multiplayer only with a signed-in Minecraft account
-                if (mcshim.ui.GuiTouch.multiplayerScreen() && !Auth.signedIn()) {
-                    if (!mpBlocked) {
-                        mpBlocked = true;
-                        mcshim.ui.GuiTouch.leaveMultiplayer();   // back to the title screen
-                        runOnUiThread(new Runnable() { public void run() { showLoginRequired(); } });
-                    }
-                } else {
-                    mpBlocked = false;
-                }
                 mcshim.ui.GuiTouch.dedupeButtons();
                 mcshim.ui.GuiTouch.nudgeFirstMusic();
                 final int[] close = mcshim.ui.GuiTouch.closeButton(overlay.getWidth(), overlay.getHeight());
@@ -162,30 +150,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         sl.topMargin = (int) (14 * dp);
         col.addView(skinRow, sl);
         updateSkinRow();
-        accountRow = new TextView(this);
-        accountRow.setTextColor(0xFFE0E0E0);
-        accountRow.setTextSize(14);
-        accountRow.setGravity(android.view.Gravity.CENTER);
-        int pad = (int) (8 * dp);
-        accountRow.setPadding(pad, pad, pad, pad);
-        accountRow.setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) {
-                if (Auth.signedIn()) {
-                    new android.app.AlertDialog.Builder(MainActivity.this)
-                            .setMessage("登出 " + Auth.name() + "？\nSign out?")
-                            .setPositiveButton("登出 Sign out", new android.content.DialogInterface.OnClickListener() {
-                                public void onClick(android.content.DialogInterface d, int w) { Auth.signOut(); updateAccountRow(); updateSkinRow(); }
-                            })
-                            .setNegativeButton("取消 Cancel", null).show();
-                } else {
-                    showLogin();
-                }
-            }
-        });
-        android.widget.LinearLayout.LayoutParams al = new android.widget.LinearLayout.LayoutParams(-2, -2);
-        al.topMargin = (int) (2 * dp);
-        col.addView(accountRow, al);
-        updateAccountRow();
         TextView hint = new TextView(this);
         hint.setText("要換版本：關閉 App 再開啟");
         hint.setTextColor(0xFFA0A0A0);
@@ -238,7 +202,7 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
                     runOnUiThread(new Runnable() { public void run() { showStatus("Loading " + game.label + "..."); } });
                     ClassLoader cl = Games.load(MainActivity.this, game);
                     runOnUiThread(new Runnable() { public void run() { showStatus(null); } });
-                    mcshim.Launch.start(cl, Auth.signedIn() ? Auth.name() : "Player");
+                    mcshim.Launch.start(cl, "Player");
                 } catch (Throwable t) {
                     java.io.StringWriter sw = new java.io.StringWriter();
                     t.printStackTrace(new java.io.PrintWriter(sw));
@@ -376,13 +340,13 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         if (skinRow == null) return;
         skinRow.setText(skinFile(this).isFile()
                 ? "皮膚：自訂（點一下更換或移除）"
-                : Auth.signedIn() ? "皮膚：正版帳號的皮膚（點一下改用自訂 PNG）" : "皮膚：預設（點一下選擇 PNG）");
+                : "皮膚：預設（點一下選擇 PNG）");
     }
 
     private void skinMenu() {
         if (!skinFile(this).isFile()) { pickSkin(); return; }
         new android.app.AlertDialog.Builder(this).setTitle("皮膚 Skin")
-                .setItems(new String[] {"選擇其他 PNG", Auth.signedIn() ? "移除（改回正版皮膚）" : "移除（改回預設）"},
+                .setItems(new String[] {"選擇其他 PNG", "移除（改回預設）"},
                         new android.content.DialogInterface.OnClickListener() {
                             public void onClick(android.content.DialogInterface d, int w) {
                                 if (w == 0) pickSkin();
@@ -434,156 +398,6 @@ public class MainActivity extends Activity implements SurfaceHolder.Callback {
         updateSkinRow();
         hideSystemUi();
         android.widget.Toast.makeText(this, err != null ? err : "已換上自訂皮膚", android.widget.Toast.LENGTH_LONG).show();
-    }
-
-    // ---- Microsoft account ----
-    private TextView accountRow;
-
-    private void updateAccountRow() {
-        if (accountRow == null) return;
-        accountRow.setText(Auth.signedIn()
-                ? "正版帳號：" + Auth.name() + "（點一下登出）"
-                : "未登入正版帳號（點一下登入；多人遊戲需要登入）");
-    }
-
-    /** Shown when the player opens Multiplayer without being signed in. */
-    void showLoginRequired() {
-        new android.app.AlertDialog.Builder(this)
-                .setTitle("需要登入 Sign-in required")
-                .setMessage("多人遊戲需要登入擁有 Minecraft: Java 版的 Microsoft 帳號。\nMultiplayer needs a Microsoft account that owns Minecraft: Java Edition.")
-                .setPositiveButton("登入 Sign in", new android.content.DialogInterface.OnClickListener() {
-                    public void onClick(android.content.DialogInterface d, int w) { showLogin(); }
-                })
-                .setNegativeButton("取消 Cancel", null)
-                .setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
-                    public void onDismiss(android.content.DialogInterface d) { hideSystemUi(); }
-                })
-                .show();
-    }
-
-    /** Microsoft sign-in with a device code: the player enters the code at microsoft.com/link. */
-    void showLogin() {
-        final android.app.AlertDialog wait = new android.app.AlertDialog.Builder(this)
-                .setMessage("正在連線… Connecting…").setCancelable(false).show();
-        new Thread(new Runnable() {
-            public void run() {
-                try {
-                    final Auth.DeviceCode code = Auth.start();
-                    runOnUiThread(new Runnable() { public void run() { wait.dismiss(); showCode(code); } });
-                } catch (final Exception e) {
-                    runOnUiThread(new Runnable() { public void run() { wait.dismiss(); showAuthError(e); } });
-                }
-            }
-        }, "sign-in").start();
-    }
-
-    private void showCode(final Auth.DeviceCode code) {
-        final boolean[] cancelled = {false};
-        final android.app.AlertDialog dlg = new android.app.AlertDialog.Builder(this)
-                .setTitle("登入 Microsoft 帳號")
-                .setMessage("1. 打開 " + code.url + "\n2. 輸入代碼：\n\n        " + code.userCode
-                        + "\n\n3. 用擁有 Minecraft: Java 版的帳號登入並允許。\n完成後這裡會自動繼續。")
-                .setPositiveButton("複製代碼並開啟網頁", null)
-                .setNegativeButton("取消 Cancel", new android.content.DialogInterface.OnClickListener() {
-                    public void onClick(android.content.DialogInterface d, int w) { cancelled[0] = true; }
-                })
-                .setCancelable(false)
-                .show();
-        dlg.getButton(android.app.AlertDialog.BUTTON_POSITIVE).setOnClickListener(new View.OnClickListener() {
-            public void onClick(View v) { // keeps the dialog open
-                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                cm.setPrimaryClip(android.content.ClipData.newPlainText("code", code.userCode));
-                try {
-                    startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(code.url)));
-                } catch (Exception ignored) {}
-            }
-        });
-        new Thread(new Runnable() {
-            public void run() {
-                try {
-                    final String player = Auth.finish(code, cancelled);
-                    mcshim.Hooks.runOnGameThread(new Runnable() {
-                        public void run() { mcshim.ui.GuiTouch.setPlayerName(player); }
-                    });
-                    runOnUiThread(new Runnable() {
-                        public void run() {
-                            dlg.dismiss();
-                            updateAccountRow();
-                            updateSkinRow();
-                            hideSystemUi();
-                            android.widget.Toast.makeText(MainActivity.this, "已登入：" + player, android.widget.Toast.LENGTH_LONG).show();
-                        }
-                    });
-                } catch (final Exception e) {
-                    runOnUiThread(new Runnable() {
-                        public void run() { dlg.dismiss(); if (!cancelled[0]) showAuthError(e); else hideSystemUi(); }
-                    });
-                }
-            }
-        }, "sign-in wait").start();
-    }
-
-    /** No client ID yet: explain, and let the player enter the ID of their own Azure app. */
-    private void askClientId() {
-        float dp = getResources().getDisplayMetrics().density;
-        final android.widget.EditText id = new android.widget.EditText(this);
-        id.setSingleLine();
-        id.setHint("00000000-0000-0000-0000-000000000000");
-        if (Auth.clientId() != null) id.setText(Auth.clientId());
-        TextView msg = new TextView(this);
-        msg.setText("正版登入需要你自己的 Azure 應用程式 ID（Mojang 規定每個第三方程式自己申請，不能借用別人的）。\n\n"
-                + "1. portal.azure.com → Microsoft Entra ID → 應用程式註冊 → 新增註冊，帳戶類型選「僅限個人 Microsoft 帳戶」\n"
-                + "2. 「驗證」裡把「允許公用用戶端流程」設為「是」\n"
-                + "3. 到 aka.ms/mce-reviewappid 申請 Minecraft API 權限，等 Mojang 核准\n"
-                + "4. 把「應用程式（用戶端）識別碼」貼在下面\n\n"
-                + "核准前登入會顯示 403。");
-        msg.setTextSize(14);
-        android.widget.LinearLayout box = new android.widget.LinearLayout(this);
-        box.setOrientation(android.widget.LinearLayout.VERTICAL);
-        int pad = (int) (20 * dp);
-        box.setPadding(pad, pad / 2, pad, 0);
-        box.addView(msg);
-        box.addView(id);
-        android.widget.ScrollView sc = new android.widget.ScrollView(this);
-        sc.addView(box);
-        new android.app.AlertDialog.Builder(this).setTitle("設定登入 Set up sign-in").setView(sc)
-                .setPositiveButton("儲存並登入", new android.content.DialogInterface.OnClickListener() {
-                    public void onClick(android.content.DialogInterface d, int w) {
-                        String v = id.getText().toString().trim();
-                        if (!v.matches("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")) {
-                            android.widget.Toast.makeText(MainActivity.this, "格式不對：應該像 xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx", android.widget.Toast.LENGTH_LONG).show();
-                            hideSystemUi();
-                            return;
-                        }
-                        Auth.setClientId(MainActivity.this, v);
-                        showLogin();
-                    }
-                })
-                .setNeutralButton("開啟申請表", new android.content.DialogInterface.OnClickListener() {
-                    public void onClick(android.content.DialogInterface d, int w) {
-                        try {
-                            startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://aka.ms/mce-reviewappid")));
-                        } catch (Exception ignored) {}
-                    }
-                })
-                .setNegativeButton("取消 Cancel", null)
-                .setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
-                    public void onDismiss(android.content.DialogInterface d) { hideSystemUi(); }
-                }).show();
-    }
-
-    private void showAuthError(Exception e) {
-        if (e instanceof Auth.NoClientId) { askClientId(); return; }
-        String m = e instanceof Auth.AuthException ? e.getMessage() : "登入失敗 Sign-in failed:\n" + e;
-        android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(this).setTitle("無法登入").setMessage(m)
-                .setPositiveButton("OK", null);
-        if (e instanceof Auth.BadClientId) b.setNeutralButton("修改應用程式 ID", new android.content.DialogInterface.OnClickListener() {
-            public void onClick(android.content.DialogInterface d, int w) { askClientId(); }
-        });
-        b
-                .setOnDismissListener(new android.content.DialogInterface.OnDismissListener() {
-                    public void onDismiss(android.content.DialogInterface d) { hideSystemUi(); }
-                }).show();
     }
 
     // ---- hardware keys (back button, Bluetooth / USB keyboards) ----

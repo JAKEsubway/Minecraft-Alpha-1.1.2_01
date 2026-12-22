@@ -126,6 +126,64 @@ public class Remap {
     }
 
     /**
+     * Alpha 1.1.2_01 only: bring back content the game has but never hands out
+     * (mcshim.AlphaExtras): the Giant and the human "Monster" join the night
+     * spawns, chainmail armour and sponges can turn up in dungeon chests, and
+     * the title screen loses its Multiplayer button.
+     */
+    static final class AlphaPatches extends ClassVisitor {
+        private String cls;
+        AlphaPatches(ClassVisitor cv) { super(Opcodes.ASM9, cv); }
+        public void visit(int v, int acc, String name, String sig, String sup, String[] itf) {
+            cls = name;
+            super.visit(v, acc, name, sig, sup, itf);
+        }
+        public MethodVisitor visitMethod(int acc, String n, String d, String sig, String[] ex) {
+            MethodVisitor mv = super.visitMethod(acc, n, d, sig, ex);
+            String m = cls + "." + n + d;
+            if (m.equals("ia.<init>(Lnet/minecraft/client/Minecraft;)V")) {
+                System.out.println("  patched " + m + " -> AlphaExtras.monsters");
+                return new MethodVisitor(Opcodes.ASM9, mv) {
+                    public void visitMethodInsn(int op, String owner, String name, String desc, boolean itf) {
+                        // the monster spawner gets its class list: hand it the longer one
+                        if (op == Opcodes.INVOKESPECIAL && owner.equals("k") && name.equals("<init>"))
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, "mcshim/AlphaExtras", "monsters", "([Ljava/lang/Class;)[Ljava/lang/Class;", false);
+                        super.visitMethodInsn(op, owner, name, desc, itf);
+                    }
+                };
+            }
+            if (m.equals("cg.a(Ljava/util/Random;)Lev;")) {
+                System.out.println("  patched " + m + " -> AlphaExtras.dungeonLoot");
+                return new MethodVisitor(Opcodes.ASM9, mv) {
+                    public void visitInsn(int op) {
+                        if (op == Opcodes.ARETURN) {
+                            super.visitVarInsn(Opcodes.ALOAD, 1);
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, "mcshim/AlphaExtras", "dungeonLoot", "(Ljava/lang/Object;Ljava/util/Random;)Ljava/lang/Object;", false);
+                            super.visitTypeInsn(Opcodes.CHECKCAST, "ev");
+                        }
+                        super.visitInsn(op);
+                    }
+                    public void visitMaxs(int stack, int locals) { super.visitMaxs(stack + 2, locals); }
+                };
+            }
+            if (m.equals("cx.a()V")) {
+                System.out.println("  patched " + m + " -> AlphaExtras.mainMenu");
+                return new MethodVisitor(Opcodes.ASM9, mv) {
+                    public void visitInsn(int op) {
+                        if (op == Opcodes.RETURN) {
+                            super.visitVarInsn(Opcodes.ALOAD, 0);
+                            super.visitMethodInsn(Opcodes.INVOKESTATIC, "mcshim/AlphaExtras", "mainMenu", "(Ljava/lang/Object;)V", false);
+                        }
+                        super.visitInsn(op);
+                    }
+                    public void visitMaxs(int stack, int locals) { super.visitMaxs(Math.max(stack, 1), locals); }
+                };
+            }
+            return mv;
+        }
+    }
+
+    /**
      * The game object the shim hooks: net/minecraft/client/Minecraft when the
      * jar has it (Alpha), otherwise the Runnable in net/minecraft/client that
      * the applet constructs (Indev, where everything is obfuscated).
@@ -178,6 +236,7 @@ public class Remap {
         Remapper r = new Remapper() { public String map(String n) { return Remap.map(n); } };
         int classes = 0, res = 0;
         String hook = findMainClass(a[0]);
+        boolean alpha112 = versionLabel(a[0], hook).equals("Alpha v1.1.2_01");
         System.out.println("main game class: " + hook);
         try (ZipFile in = new ZipFile(a[0]);
              ZipOutputStream outC = new ZipOutputStream(new FileOutputStream(a[1]));
@@ -193,6 +252,7 @@ public class Remap {
                     ClassVisitor cv = new ClassRemapper(cw, r);
                     if (name.equals(hook + ".class")) cv = new HookMinecraft(cv);
                     if (hook.equals("net/minecraft/client/d")) cv = new IndevPatches(cv);
+                    if (alpha112) cv = new AlphaPatches(cv);
                     cv = new SafeSorts(cv);
                     cr.accept(cv, 0);
                     outC.putNextEntry(new ZipEntry(name));

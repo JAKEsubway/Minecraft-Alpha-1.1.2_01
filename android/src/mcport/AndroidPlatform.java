@@ -192,16 +192,9 @@ final class AndroidPlatform extends Platform {
         return f.isFile() ? f : null;
     }
 
-    /** Real skins of signed-in / multiplayer names; the default "Player" is nobody's. */
-    public boolean onlineSkin(String name) {
-        return !(name.equals("Player") && !Auth.signedIn());
-    }
-
     public String chooseFile(boolean save, String title, String dir, java.io.FilenameFilter filter) {
         return act.chooseFile(save, dir, filter);
     }
-
-    public boolean joinServer(String serverId) { return Auth.joinServer(serverId); }
 
     public void log(String s) { Log.i(TAG, s); }
 }

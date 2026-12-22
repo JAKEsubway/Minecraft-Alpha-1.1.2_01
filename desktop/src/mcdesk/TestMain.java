@@ -62,7 +62,7 @@ public class TestMain {
                 case "look": Mouse.injectDelta(Float.parseFloat(t[1]), Float.parseFloat(t[2])); break;
                 case "mdown": Mouse.injectButton(Integer.parseInt(t[1]), true); break;
                 case "mup": Mouse.injectButton(Integer.parseInt(t[1]), false); break;
-                case "fields": case "mp": case "setname": case "give": case "craft": case "dump": case "counts": case "screen": case "kind": case "tapgui": case "closebtn": case "music": case "aim": case "turn": case "pig": case "pigstat": case "taplook": case "inv": case "tap": case "equip": case "unequip": game(t); break;
+                case "fields": case "mp": case "setname": case "give": case "craft": case "dump": case "counts": case "screen": case "kind": case "tapgui": case "closebtn": case "music": case "aim": case "turn": case "pig": case "summon": case "spawnlist": case "loot": case "pigstat": case "taplook": case "inv": case "tap": case "equip": case "unequip": game(t); break;
             }
             if (p.crashText != null) break;
         }
@@ -101,6 +101,50 @@ public class TestMain {
                         System.out.println("spawned pig: " + world.getClass().getMethod("a", ent).invoke(world, pig));
                         field(ent, "ar").setFloat(player, 22f);
                         field(ent, "aq").setFloat(player, yaw);
+                    } else if (t[0].equals("summon")) {
+                        // summon <class> <distance>: a mob of that class in front of the player
+                        Object mc = mcshim.Hooks.minecraft;
+                        Class<?> mcC = mc.getClass().getSuperclass();
+                        Object world = field(mcC, "e").get(mc), player = field(mcC, "g").get(mc);
+                        Class<?> ent = Class.forName("kh");
+                        double px = field(ent, "ak").getDouble(player), py = field(ent, "al").getDouble(player), pz = field(ent, "am").getDouble(player);
+                        float yaw = field(ent, "aq").getFloat(player);
+                        double dist = Double.parseDouble(t[2]);
+                        double dx = -Math.sin(Math.toRadians(yaw)), dz = Math.cos(Math.toRadians(yaw));
+                        Object mob = Class.forName(t[1]).getConstructor(Class.forName("cn")).newInstance(world);
+                        ent.getMethod("c", double.class, double.class, double.class, float.class, float.class)
+                           .invoke(mob, px + dx * dist, py - 1.62, pz + dz * dist, yaw + 180, 0f);
+                        System.out.println("summoned " + t[1] + ": " + world.getClass().getMethod("a", ent).invoke(world, mob));
+                        field(ent, "ar").setFloat(player, t.length > 3 ? Float.parseFloat(t[3]) : -10f);
+                    } else if (t[0].equals("spawnlist")) {
+                        // the monster spawner's class list (survival controller ia, field j -> az)
+                        Object mc = mcshim.Hooks.minecraft;
+                        Object ctl = field(mc.getClass().getSuperclass(), "b").get(mc);
+                        StringBuilder sb = new StringBuilder("spawnlist " + ctl.getClass().getName() + ":");
+                        for (java.lang.reflect.Field f : Class.forName("az").getDeclaredFields()) {
+                            if (f.getType() == Class[].class) {
+                                f.setAccessible(true);
+                                java.util.Map<String, Integer> n = new java.util.TreeMap<String, Integer>();
+                                for (Class<?> c : (Class<?>[]) f.get(field(ctl.getClass(), "j").get(ctl)))
+                                    n.put(c.getName(), n.containsKey(c.getName()) ? n.get(c.getName()) + 1 : 1);
+                                sb.append(' ').append(n);
+                            }
+                        }
+                        System.out.println(sb);
+                    } else if (t[0].equals("loot")) {
+                        // roll the dungeon chest loot N times and count item ids
+                        Object gen = Class.forName("cg").newInstance();
+                        java.lang.reflect.Method m = Class.forName("cg").getDeclaredMethod("a", java.util.Random.class);
+                        m.setAccessible(true);
+                        java.util.Random r = new java.util.Random(1);
+                        java.util.Map<Integer, Integer> n = new java.util.TreeMap<Integer, Integer>();
+                        int N = Integer.parseInt(t[1]);
+                        for (int i = 0; i < N; i++) {
+                            Object st = m.invoke(gen, r);
+                            int id = st == null ? -1 : field(st.getClass(), "c").getInt(st);
+                            n.put(id, n.containsKey(id) ? n.get(id) + 1 : 1);
+                        }
+                        System.out.println("loot " + n);
                     } else if (t[0].equals("pigstat")) {
                         StringBuilder b = new StringBuilder("pig ints:");
                         for (Class<?> c = pig.getClass(); c != Object.class; c = c.getSuperclass())

@@ -24,10 +24,10 @@ code is not changed.
 - Soft keyboard pops up for chat, signs and server addresses
 - Fixes two Alpha bugs that matter on phones: random "Comparison method violates its general
   contract!" crashes, and duplicated buttons after leaving the Controls screen
-- Microsoft sign-in (device code) for accounts that own Java Edition; multiplayer is locked until you sign in,
-  and online-mode servers are joined through today's session server (needs your own approved Azure client ID)
-- Skins: pick your own PNG (64x32 or 64x64) on the phone, or get your account's real skin when signed in;
-  other players' skins in multiplayer come from the Mojang API (64x64 skins are cut to the old 64x32 layout)
+- Single-player only: no sign-in, the Multiplayer button is gone
+- Alpha's unused content brought back: the Giant and the human "Monster" spawn at night, chainmail armour
+  and sponges turn up in dungeon chests
+- Skins: pick your own PNG (64x32 or 64x64) on the phone (64x64 skins are cut to the old 64x32 layout)
 - Version picker: put several versions in one APK; each runs in its own class loader with its own options and saves
 - Indev 20100223 works offline: level generation, sounds and Load/Save file (the minecraft.net checks it made are answered locally)
 - Desktop test harness: run the same layer on a PC (Xvfb + Mesa) with scripted input and screenshots
@@ -144,46 +144,25 @@ Indev 也用同一份音效（Indev 的音效名稱和 Alpha 相同）。Indev �
 
 在「選擇版本」畫面點「皮膚」那一行：
 
-- **自訂皮膚：**選一張手機裡的 PNG（64×32 舊格式或 64×64 新格式都可以，高解析度皮膚也行）。只有你自己看得到；
-  別的玩家看到的是你正版帳號的皮膚
-- **正版皮膚：**登入正版帳號、沒有選自訂皮膚時，會自動用帳號在 minecraft.net 設定的皮膚
-- **多人遊戲：**其他玩家的皮膚會用他們的名字向 Mojang 查詢
-- 沒登入、也沒選自訂皮膚時是預設的 Steve
+- **自訂皮膚：**選一張手機裡的 PNG（64×32 舊格式或 64×64 新格式都可以，高解析度皮膚也行）
+- 沒選自訂皮膚時是預設的 Steve
 - 新格式（64×64）的下半部（左手左腳分開的部分、第二層外套）舊版本畫不出來，會用上半部；細手臂（Alex）皮膚手臂會略寬
 
 Alpha 和 Indev 共用同一張自訂皮膚。要第三人稱看自己：Alpha 按 F5（藍牙鍵盤）。
 
-### 正版登入與多人遊戲
+### 未使用內容（Alpha 1.1.2_01）
 
-**沒有登入正版帳號就不能玩多人遊戲**：點標題畫面的 Multiplayer 會被擋下，跳出「需要登入」對話框。
+遊戲程式裡本來就有、但原版玩家拿不到的東西，這個移植把它們放回遊戲：
 
-登入方式（Microsoft 裝置代碼登入，App 裡不會輸入密碼）：
+| 內容 | 原版狀況 | 現在 |
+|---|---|---|
+| 巨人殭屍 Giant | 有程式和模型，從不生成 | 晚上偶爾出現（約 1/23 的怪物；身體很大，要很空曠的地方才生得出來） |
+| 人形怪物 Monster（長得像史蒂夫） | 有程式，從不生成 | 晚上出現（約 1/11 的怪物），會攻擊玩家 |
+| 鍊甲頭盔／胸甲／護腿／靴子 | 合成表要用「火」，玩家拿不到火 | 地牢箱子每格約 6% 機會出現一件 |
+| 海綿 | 沒有任何取得方式 | 地牢箱子每格約 3% 機會出現 1～3 個 |
 
-1. 在「選擇版本」畫面下方點「未登入正版帳號」，或在被擋下的對話框點「登入」
-2. 點「複製代碼並開啟網頁」，瀏覽器會開 microsoft.com/link，貼上代碼
-3. 用**擁有 Minecraft: Java 版**的 Microsoft 帳號登入並允許，回到 App 會自動完成
-
-登入後遊戲裡的名字就是你的正版玩家名稱；加入正版驗證（online-mode）的伺服器時，
-App 會代替當年已關閉的 minecraft.net，改用現在的 Mojang session server 驗證。
-登入資料只存在 App 的私人資料夾，遊戲本身拿不到權杖。要登出就在「選擇版本」畫面點自己的名字。
-只有一個版本的 APK 不會顯示選擇畫面，這時從 Multiplayer 的對話框登入。
-
-**打包時要提供你自己的 Azure 應用程式 ID**（Mojang 規定第三方程式必須自己申請，不能借用別的啟動器的）：
-
-1. 到 [Azure 入口網站](https://portal.azure.com) → Microsoft Entra ID → 應用程式註冊 → 新增註冊，
-   帳戶類型選「**僅限個人 Microsoft 帳戶**」
-2. 建好後到「驗證」，把「**允許公用用戶端流程**」設為「是」
-3. 填 Mojang 的申請表 <https://aka.ms/mce-reviewappid>，送出應用程式（用戶端）ID，等待核准
-   （沒核准前登入會停在「沒有獲准使用 Minecraft API（403）」）
-4. 把 ID 寫進專案資料夾的 `ms-client-id.txt`（已在 `.gitignore`，不會上傳），或打包前設定
-   `export MCPORT_MS_CLIENT_ID=你的ID`，再執行 `build-apk.sh`。打包訊息會顯示 `Microsoft sign-in: on`
-
-沒有在打包時提供 ID 也沒關係：在 App 裡點登入，會跳出「設定登入」，直接貼上應用程式 ID 就能用
-（存在手機裡，登出也不會清掉；之後想換可以在錯誤訊息點「修改應用程式 ID」）。
-ID 貼錯、沒開公用用戶端流程、還沒被核准（403）都會用中文說明。
-
-注意：Alpha 時代的伺服器軟體驗證玩家用的是已關閉的舊網址，所以現在大多數 Alpha 伺服器是非正版驗證（offline-mode）；
-正版驗證只對改用新 session server 的伺服器（或透過 ViaProxy 之類的代理）有效。
+標題畫面的 Multiplayer 按鈕拿掉了（這個 App 只玩單人，不用登入）。
+這些改動只套用在 Alpha 1.1.2_01（`tools/Remap.java` 的 AlphaPatches、`shim/src/mcshim/AlphaExtras.java`）。
 
 ### 存檔位置
 
@@ -301,10 +280,10 @@ shim/src/mcshim/        轉接層（Android 與電腦共用）
   sound/                javax.sound 空殼
   Hooks.java            遊戲執行緒與 UI 之間的橋樑（每幀執行排隊的工作）
   Launch.java           啟動任一版本：Alpha 用 Minecraft.main，Indev 用當年網頁上的 applet 方式
-  Skins.java            皮膚：自訂 PNG 或用 Mojang API 查正版皮膚，64×64 轉成舊的 64×32
+  Skins.java            皮膚：手機裡選的 PNG，64×64 轉成舊的 64×32
+  AlphaExtras.java      Alpha 的未使用內容（巨人、人形怪物、鍊甲、海綿）與拿掉 Multiplayer
   IndevLevels.java      Indev 的五個存檔格改存本機、暫停選單加 Quit to title（Remap 在遊戲裡插入呼叫）
-  Net.java              代替已關閉的 minecraft.net 回答 Indev 的登入檢查、資源清單、線上存檔清單，
-                        並把 Alpha 的 joinserver.jsp 轉給已登入的帳號（現在的 session server）
+  Net.java              代替已關閉的 minecraft.net 回答 Indev 的登入檢查、資源清單、線上存檔清單
   swing/                Indev 啟動失敗時的訊息框 → 錯誤畫面
   craft/                測試用：讀配方、讀寫背包（電腦端測試指令 give / inv 等）
   ui/GuiTouch.java      原版介面的觸控判斷（合成格放 1 個、對準格子、防誤丟）與 Alpha 按鈕重複錯誤的修正；
@@ -312,8 +291,8 @@ shim/src/mcshim/        轉接層（Android 與電腦共用）
   audio/                軟體 OpenAL 混音器（位置、距離衰減、左右聲道、音高、音樂串流）
   lwjgl/openal/         遊戲音效庫呼叫的 OpenAL 函式，接到上面的混音器
   SafeSort.java         取代遊戲排序，避免 Alpha 的比較器在新版 Java／Android 上崩潰
-android/                Android 端：MainActivity（含選擇版本畫面、Indev 檔案對話框、登入畫面與多人遊戲鎖）、
-                        Auth（Microsoft → Xbox → Minecraft 登入）、Games（各版本的載入與資料夾）、EGL、AudioTrack 聲音輸出、音效安裝（SoundInstaller）、觸控（TouchOverlay）、
+android/                Android 端：MainActivity（含選擇版本畫面、皮膚、Indev 檔案對話框）、
+                        Games（各版本的載入與資料夾）、EGL、AudioTrack 聲音輸出、音效安裝（SoundInstaller）、觸控（TouchOverlay）、
                         自動鍵盤（TextInput）、鍵盤對應、Manifest、圖示
 desktop/                電腦端測試平台（真的 LWJGL 2）
 ```
@@ -323,8 +302,7 @@ desktop/                電腦端測試平台（真的 LWJGL 2）
 - 挖掘／攻擊對準畫面中央準心，不是手指點的位置（同原版的分離控制）
 - 合成格放 1 個、防誤丟、自動鍵盤等觸控調整依賴混淆名稱（`shim/src/mcshim/ui/GuiTouch.java`，目前有 a1.1.2_01 和 in-20100223），
   其他版本可以啟動，但這些功能會退回一般點擊
-- 多人遊戲沒有實際連線測試過；正版登入需要自己申請並核准的 Azure 應用程式 ID
-- Indev 沒有多人遊戲介面
+- 只能玩單人（沒有多人遊戲，也不需要登入）
 - 目前驗證過 Alpha 1.1.2_01 和 Indev 20100223；其他版本如果用到不同的 API，`Check` 步驟會列出缺少的部分
 - 換版本要關掉 App 重開（每個版本各自載入，同一次執行只能跑一個）
 - 截圖（F2）不會存檔
